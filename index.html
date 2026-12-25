@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>NachtSCHICHT</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="NachtSCHICHT">
+    <meta name="theme-color" content="#071a2b">
+    <meta name="robots" content="noindex">
+    <meta name="description" content="Heute Nacht geht einfach alles schief. Ein Spiel für Erwachsene, mit und ohne Technikverstand.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="img/app-180.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="img/app-167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="img/app-152.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="img/app-120.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="img/app-192.png">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="laedt">
+    <canvas id="feld"></canvas>
+    <div id="ueber"></div>
+    <div id="hud" hidden>
+        <div id="schlaf" title="Schlaf des Direktors"><div class="kopf"><svg viewBox="0 0 64 64"><path class="hg" d="M4 60c0-18 56-18 56 0z"/><ellipse class="haut" cx="32" cy="36" rx="17" ry="17"/><path class="muetze" d="M14 31c1-22 32-24 36-5 4 1 8 6 7 14 0-7-4-9-8-9z"/><circle class="bommel" cx="57" cy="41" r="4.5"/><path class="rand" d="M13 31c6-6 32-6 38 0"/><path class="auge l" d="M20 37q4 3 8 0"/><path class="auge r" d="M36 37q4 3 8 0"/><g class="offen"><circle cx="24" cy="37" r="5"/><circle cx="40" cy="37" r="5"/><circle class="pu" cx="24" cy="37" r="2"/><circle class="pu" cx="40" cy="37" r="2"/></g><path class="bart" d="M23 45q9-6 18 0q-9 4-18 0"/></svg></div><div class="bahn"><i></i><b></b></div><span class="zz"></span></div>
+        <div id="uhr"><span></span><i><b></b></i></div>
+        <div id="punkte"><span>0</span></div>
+        <button id="b-pause" class="rund" type="button" aria-label="Pause"></button>
+        <div id="zettel"></div>
+        <div id="gross" hidden></div>
+    </div>
+    <div id="blatt" hidden></div>
+    <div id="drehen"><div class="g"></div><p>Quer halten, dann passt das ganze Haus drauf.</p><button type="button">Trotzdem so</button></div>
+    <div id="lade"><div class="wort">NACHT<b>SCHICHT</b></div><div class="balken"><i></i></div></div>
+    <script src="js/kern.js"></script>
+    <script>if (NS.param('bericht')) { document.write('<img src="/_warte" style="display:none" alt="">'); }</script>
+    <script src="js/frisch.js"></script>
+    <script src="js/nutzung.js"></script>
+    <script src="js/nutzung-app.js"></script>
+    <script type="module" src="js/haupt.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+    "titel": "NachtSCHICHT",
+    "text": "Heute Nacht geht alles schief",
+    "bild": "img/app-512.png",
+    "farbe": "#0f5560",
+    "status": "preview",
+    "ab": 18,
+    "reihenfolge": 13,
+    "version": "js/kern.js"
+}

@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Spielautomat</title></head><body><pre id="a"></pre>
+<script src="../js/kern.js"></script>
+<script type="module">
+/* Plays many nights without a picture. ?n=nights per night number &haende= &reaktion= &stufe= &modus=kampagne|tag|endlos &von=0&bis=6 */
+import * as R from '../js/regeln.js';
+import * as H from '../js/haus.js';
+import { neuerAutomat } from '../js/automat.js';
+const n = NS.zahl('n', 4), koennen = { haende: NS.zahl('haende', 2), reaktion: NS.zahl('reaktion', 0.9), patzer: NS.zahl('patzer', 0.05), tempo: NS.zahl('tempo', 16) }, stufe = NS.zahl('stufe', 1), modus = NS.param('modus', 'kampagne');
+const zeilen = [], fehl = [], t0 = performance.now(); let nichts = NS.zahl('nichts', 0);
+for (let nacht = NS.zahl('von', 0); nacht <= NS.zahl('bis', modus === 'kampagne' ? 6 : 0); nacht++) {
+    const e = { nacht: nacht + 1, ok: 0, zeit: [], max: [], verf: [], punkte: [], sterne: [], kette: [], geloest: [], arten: {}, grund: {}, rest: {} };
+    for (let i = 0; i < n; i++) {
+        const S = R.neueNacht({ modus, nacht, seed: 1000 + i * 77 + nacht, stufe }), bot = nichts ? () => 0 : neuerAutomat(S, Object.assign({ seed: 5 + i }, koennen)); let schritte = 0;
+        try {
+            while (!S.ende && schritte++ < 30 * 1300) {
+                bot(R.DT); R.schritt(S); S.ev.length = 0;
+                if (schritte % 300 === 0) {
+                    for (const d of S.dinge) { if (!isFinite(d.x + d.y)) { throw new Error('NaN ' + d.typ); } }
+                    for (const a of S.arme) { if (!isFinite(a.x + a.y + a.feuchte)) { throw new Error('NaN Arm ' + a.art); } }
+                    for (const p of S.probleme) { if (S.t - p.seit > 100 && !nichts) { e.rest[p.typ] = (e.rest[p.typ] || 0) + 1; } }
+                }
+            }
+            JSON.stringify(S);
+        } catch (x) { fehl.push('Nacht ' + (nacht + 1) + ' Saat ' + i + ': ' + x.stack); continue; }
+        const b = R.bilanz(S); if (b.ok) { e.ok++; } else { const g = S.ende && S.ende.grund ? S.ende.grund.typ : '?'; e.grund[g] = (e.grund[g] || 0) + 1; }
+        e.zeit.push(Math.round(S.t)); e.max.push(Math.round(S.maxUnruhe)); e.verf.push(Math.round(b.verf * 100)); e.punkte.push(b.punkte); e.sterne.push(b.sterne); e.kette.push(b.kette.length); e.geloest.push(b.geloest);
+        S.akte.forEach(a => { e.arten[a.typ] = (e.arten[a.typ] || 0) + 1; }); e.letzte = b.kette.map(k => k.wer || k.typ).join('>');
+    }
+    zeilen.push(e);
+}
+const bericht = { fertig: true, ok: !fehl.length, ms: Math.round(performance.now() - t0), koennen, fehler: fehl.concat(NS.fehler), zeilen };
+document.getElementById('a').textContent = JSON.stringify(bericht, null, 1);
+if (NS.param('bericht')) { fetch('/_bericht', { method: 'POST', body: JSON.stringify(bericht) }); }
+</script></body></html>
