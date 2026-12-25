@@ -10,11 +10,12 @@ export class Eingabe {
     }
     alleLos() { for (const id of [...this.z.keys()]) { this.hoch(id, true); } }
     schaue(x, y) { const p = this.B.welt(x, y, 1.5); this.B.zeiger = { x: p.x, y: p.y, da: true }; }
-    radius(art) { const e = this.B.einheit || 40; return art === 'mouse' ? Math.max(0.42, 17 / e) : Math.max(0.62, 27 / e); }
+    radius(art) { const e = this.B.einheit || 40; return art === 'mouse' ? Math.max(0.5, 20 / e) : Math.max(0.75, 32 / e); }
     runter(id, x, y, art) {
-        this.app.beruehrt(); this.schaue(x, y); if (!this.app.spielt()) { return; } const S = this.app.S, p = this.B.logik(x, y), a = R.druecke(S, p.x, p.y, this.radius(art)); this.z.set(id, { a, v: [[performance.now(), p.x, p.y]], art, x, y, t: performance.now(), sx: x, sy: y });
+        this.app.beruehrt(); this.schaue(x, y); if (!this.app.spielt()) { return; } const S = this.app.S, p = this.B.logik(x, y), a = R.druecke(S, p.x, p.y, this.radius(art), art === 'pad' ? null : this.app.ui.schildBei(x, y, S)); this.z.set(id, { a, v: [[performance.now(), p.x, p.y]], art, x, y, t: performance.now(), sx: x, sy: y });
     }
-    zieh(id, x, y) { const z = this.z.get(id); if (!z) { return; } z.x = x; z.y = y; this.schaue(x, y); if (z.a < 0 || !this.app.spielt()) { return; } const p = this.B.logik(x, y); z.v.push([performance.now(), p.x, p.y]); if (z.v.length > 8) { z.v.shift(); } R.bewege(this.app.S, z.a, p.x, p.y); }
+    zieh(id, x, y) { const z = this.z.get(id); if (!z) { return; } z.x = x; z.y = y; this.schaue(x, y); if (z.a < 0 || !this.app.spielt()) { return; } const p = this.B.logik(x, y - this.hub(z, x, y)); z.v.push([performance.now(), p.x, p.y]); if (z.v.length > 8) { z.v.shift(); } R.bewege(this.app.S, z.a, p.x, p.y); }
+    hub(z, x, y) { if (z.art !== 'touch') { return 0; } const a = this.app.S.arme[z.a], e = this.B.einheit || 40; return a && (a.art === 'ding' || a.art === 'steckerP' || a.art === 'steckerN') ? Math.min(1, Math.hypot(x - z.sx, y - z.sy) / 30) * Math.min(20, e * 0.5) : 0; }      // the thing rides above the finger, not under it
     hoch(id, ab) {
         const z = this.z.get(id); if (!z) { return; } this.z.delete(id); if (z.art !== 'mouse' && this.z.size === 0) { this.B.zeiger.da = false; } if (z.a < 0 || !this.app.S) { return; } const t = performance.now(), v = z.v.filter(q => t - q[0] < 90); let vx = 0, vy = 0; if (v.length > 1 && !ab) { const a = v[0], b = v[v.length - 1], d = Math.max(0.012, (b[0] - a[0]) / 1000); vx = (b[1] - a[1]) / d; vy = (b[2] - a[2]) / d; }
         const n = this.app.S.arme[z.a]; if (n && Math.hypot(z.x - z.sx, z.y - z.sy) < 9 && t - z.t < 260) { n.weg = Math.min(n.weg, 0.2); } R.lasse(this.app.S, z.a, vx, vy);

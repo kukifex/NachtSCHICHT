@@ -164,7 +164,8 @@ export function dose(g, art) { const G = H.GERAETE[g], q = art === 'N' ? G.n : G
 export function ziehStecker(S, g, art, ursache, wucht) {
     const G = S.geraete[g], d = dose(g, art), w = rnd(S);
     if (G.weg || (art === 'N' ? !G.n : !G.p)) { return null; }
-    const seite = w < 0.5 ? -1 : 1, x = klemm(d.x + seite * (0.9 + (wucht || 0) + w * 0.5), H.rx(H.GERAETE[g].r) - 2.8, H.rx(H.GERAETE[g].r) + 2.8), y = H.ry(H.GERAETE[g].r) + 0.18;
+    const m = H.rx(H.GERAETE[g].r), weit = 0.95 + (wucht || 0) + w * 0.5, stelle = s => klemm(d.x + s * weit, m - 2.8, m + 2.8), sicht = s => Math.abs(schein(stelle(s), d.y, -0.15).x - schein(d.x, d.y, -2.36).x);      // one must SEE that it is out: never in front of its own socket
+    let seite = w < 0.5 ? -1 : 1; if (sicht(seite) < 0.95 && sicht(-seite) > sicht(seite)) { seite = -seite; } const x = stelle(seite), y = H.ry(H.GERAETE[g].r) + 0.18;
     if (art === 'N') { G.n = false; G.nx = x; G.ny = y; } else { G.p = false; G.px = x; G.py = y; }
     sag(S, 'funken', { x: d.x, y: d.y, klein: 1 });
     return problem(S, art === 'N' ? 'netz' : 'stecker', g, d.x, d.y, ursache);
@@ -419,9 +420,9 @@ function steckEin(S, d, i) { const p = H.PLAETZE[i]; d.platz = i; d.wo = 'lose';
 // Something is laid down, thrown or held at (x, y): does it belong there? Returns true when the thing has been used.
 function benutze(S, d, x, y, loslassen) {
     if (d.typ === 'klebeband') {
-        const l = S.lecks.find(q => abst(q.x, q.y, x, y) < (loslassen ? 1.5 : 0.75));
+        const l = S.lecks.find(q => nah(x, y, q.x, q.y, -2) < (loslassen ? 1.9 : 0.95));
         if (l) { const p = finde(S, 'leck', l.id); if (p) { p.tat = 1; } S.lecks.splice(S.lecks.indexOf(l), 1); S.zahl.klebeband++; S.arme.forEach(a => { if (a.art === 'leck' && a.ref === l.id) { fertig(S, a); } }); sag(S, 'geklebt', { x: l.x, y: l.y, i: l.i }); weg(S, d); return true; }
-        const s = S.stelzen.findIndex((q, i) => !q.ok && abst(H.STELZEN[i].x, H.STELZEN[i].y, x, y) < 1.5);
+        const s = S.stelzen.findIndex((q, i) => !q.ok && abst(H.STELZEN[i].x, H.STELZEN[i].y, x, y) < 1.7);
         if (s >= 0) { const q = S.stelzen[s]; q.band++; S.zahl.klebeband++; sag(S, 'geklebt', { x: H.STELZEN[s].x, y: H.STELZEN[s].y, stelze: s }); if (q.band >= 2) { q.ok = true; const p = finde(S, 'stelze', s); if (p) { p.tat = 1; } S.arme.forEach(a => { if (a.art === 'stelze' && a.ref === s) { fertig(S, a); } }); } weg(S, d); return true; }
         if (loslassen) { const t = telefone.find(g => { const o = ort(g); return S.geraete[g].klingelt > 0 && abst(o.x, o.y, x, y) < 1; }); if (t !== undefined) { S.geraete[t].klingelt = 0; S.geraete[t].stumm = 80; const p = finde(S, 'telefon', t); if (p) { p.tat = 1; } const o = ort(t); sag(S, 'geklebt', { x: o.x, y: o.y, telefon: t }); weg(S, d); return true; } }
         const wd = S.dinge.find(q => q.typ === 'drucker' && q.wild > 0 && abst(q.x, q.y, x, y) < 1); if (wd) { wd.wild = 0; wd.band = 1; const p = finde(S, 'wild', wd.id); if (p) { p.tat = 1; } sag(S, 'geklebt', { x: wd.x, y: wd.y, drucker: 1 }); weg(S, d); return true; }
@@ -431,11 +432,11 @@ function benutze(S, d, x, y, loslassen) {
         if (b >= 0 && !d.brennt) { steckEin(S, d, b); return true; }
     }
     if (d.typ === 'tasse' && d.voll) {
-        const w = S.wesen.find(q => (q.typ === 'knut' || q.typ === 'rosalie' || q.typ === 'wackel') && q.z !== 'getragen' && q.z !== 'meer' && abst(q.x, q.y + 1, x, y) < (loslassen ? 1.5 : 0.8));
+        const w = S.wesen.find(q => (q.typ === 'knut' || q.typ === 'rosalie' || q.typ === 'wackel') && q.z !== 'getragen' && q.z !== 'meer' && anMensch(q, x, y) < (loslassen ? 1.4 : 0.6));
         if (w) { if (w.wunsch) { const p = finde(S, 'wunsch', w.typ); if (p) { p.tat = 1; } w.wunsch = null; } w.wach = 70; w.aerger = 0; S.zahl.kaffee++; sag(S, 'kaffee', { x: w.x, y: w.y + 1.6, wer: w.typ }); weg(S, d); return true; }
         const c = S.wesen[0]; if (loslassen && abst(c.x, c.y + 0.4, x, y) < 1.2) { sag(S, 'kaffee', { x: c.x, y: c.y + 1, wer: 'chef' }); unruhe(S, 45, 'kaffee'); weg(S, d); return true; }
     }
-    if (d.typ === 'stempel') { const s = S.siegel.findIndex((q, i) => !q && abst(H.rx(H.SIEGEL[i].r) + H.SIEGEL[i].dx, H.ry(H.SIEGEL[i].r) + H.SIEGEL[i].dy, x, y) < (loslassen ? 1.3 : 0.7)); if (s >= 0) { S.siegel[s] = true; const p = finde(S, 'siegel', s); if (p) { p.tat = 1; } S.arme.forEach(a => { if (a.art === 'siegel' && a.ref === s) { fertig(S, a); } }); sag(S, 'gestempelt', { x: H.rx(H.SIEGEL[s].r) + H.SIEGEL[s].dx, y: H.ry(H.SIEGEL[s].r) + H.SIEGEL[s].dy, i: s }); return false; } }
+    if (d.typ === 'stempel') { const s = S.siegel.findIndex((q, i) => !q && nah(x, y, H.rx(H.SIEGEL[i].r) + H.SIEGEL[i].dx, H.ry(H.SIEGEL[i].r) + H.SIEGEL[i].dy, -2.34) < (loslassen ? 1.8 : 1.0)); if (s >= 0) { S.siegel[s] = true; const p = finde(S, 'siegel', s); if (p) { p.tat = 1; } S.arme.forEach(a => { if (a.art === 'siegel' && a.ref === s) { fertig(S, a); } }); sag(S, 'gestempelt', { x: H.rx(H.SIEGEL[s].r) + H.SIEGEL[s].dx, y: H.ry(H.SIEGEL[s].r) + H.SIEGEL[s].dy, i: s }); return false; } }
     if (d.typ === 'drucker' && loslassen && d.wild <= 0) { const g = H.GI.drucker, o = ort(g); if (abst(o.x, o.y - 0.3, x, y) < 1.4 && S.geraete[g].weg) { S.geraete[g].weg = 0; S.geraete[g].boot = 1; S.geraete[g].band = d.band; sag(S, 'eingesteckt', { x: o.x, y: o.y }); weg(S, d); return true; } }
     return false;
 }
@@ -602,33 +603,51 @@ function wetter(S, dt) {
 
 // ---------------------------------------------------------------- arms
 export const AT = { leer: 1 };
+/* A thing is touched where it is DRAWN. The rules know only x and y; whatever stands in front of or behind the plane of the rules
+   (z = -1.2, camera 31 away at height 6.5, see buehne.js) looks shifted, in the outer rooms by half a unit. */
+export const SICHT = { tiefe: null };                         // the stage says at which depth it draws a loose thing
+export function schein(x, y, z) { if (z === undefined || (y < -0.5 && H.raumBei(x, y) < 12)) { return { x, y }; } const f = 32.2 / (31 - z); return { x: x * f, y: 6.5 + (y - 6.5) * f }; }
+export function nah(x, y, zx, zy, z) { const p = schein(zx, zy, z); return Math.min(abst(x, y, zx, zy), abst(x, y, p.x, p.y)); }
+const anMensch = (q, x, y) => nah(x, y, q.x, klemm(y, q.y + 0.3, q.y + 2.3), -0.5);
+/* Where can this kind of thing go right now? Used by the hands (near is enough), by "tap the thing, tap the target" and by the rings on the screen. */
+export function ziele(S, was, ref) {
+    const l = [], P = (x, y, z, m) => l.push({ x, y, z, m: m || 0 });
+    if (was === 'steckerP' || was === 'steckerN') { const o = dose(ref, was === 'steckerP' ? 'P' : 'N'); P(o.x, o.y, -2.36); }
+    else if (was === 'klebeband') { S.lecks.forEach(q => P(q.x, q.y, -2)); S.stelzen.forEach((q, i) => { if (!q.ok) { P(H.STELZEN[i].x, H.STELZEN[i].y); } }); if (S.uplink) { P(H.rx(13) + H.UPLINK.dx, H.ry(13) + H.UPLINK.dy, -1.6); } }
+    else if (was === 'stempel') { S.siegel.forEach((q, i) => { if (!q) { P(H.rx(H.SIEGEL[i].r) + H.SIEGEL[i].dx, H.ry(H.SIEGEL[i].r) + H.SIEGEL[i].dy, -2.34); } }); }
+    else if (was === 'dongle' && H.DONGLE) { P(H.rx(1) + H.DONGLE.dx, H.ry(1) + H.DONGLE.dy, -1.2); }
+    else if (was === 'loescher') { S.probleme.forEach(q => { if (q.typ === 'feuer') { P(q.x, q.y + 0.4, -0.6); } }); }
+    else { const w = was === 'tasse' ? 'kaffee' : was; S.wesen.forEach(q => { if (q.wunsch === w && q.z !== 'getragen') { P(q.x, q.y + 1.1, -0.5, 1); } }); }
+    return l;
+}
+function passt(S, d, x, y) { return ziele(S, d.typ).some(o => o.m ? anMensch({ x: o.x, y: o.y - 1.1 }, x, y) < 0.8 : nah(x, y, o.x, o.y, o.z) < 0.9); }
 /* Everything a hand can take hold of near (x, y). prio moves the preferred things closer. */
 export function suche(S, x, y, radius) {
     let best = null, wert = 1e9;
-    function kand(art, ref, kx, ky, prio, rad) { const d = abst(x, y, kx, ky), m = radius + (rad || 0); if (d > m) { return; } const w = Math.max(0, d - (rad || 0) * 0.6) - prio * 0.42; if (w < wert) { wert = w; best = { art, ref, x: kx, y: ky }; } }
+    function kand(art, ref, kx, ky, prio, rad, kz) { const d = nah(x, y, kx, ky, kz), m = radius + (rad || 0); if (d > m) { return; } const w = Math.max(0, d - (rad || 0) * 0.6) - prio * 0.42; if (w < wert) { wert = w; best = { art, ref, x: kx, y: ky }; } }
     const r = H.raumBei(x, y);
     S.geraete.forEach((g, i) => {
         const G = H.GERAETE[i]; if (g.weg) { return; }
-        if (G.p && !g.p) { kand('steckerP', i, g.px, g.py, 2.4, 0.15); } if (G.n && !g.n) { kand('steckerN', i, g.nx, g.ny, 2.4, 0.15); }
+        for (const n of [0, 1]) { if (n ? G.n && !g.n : G.p && !g.p) { const s = n ? 'steckerN' : 'steckerP', o = dose(i, n ? 'N' : 'P'); if (S.arme.some(a => a.z !== 'heim' && a.z !== 'zurueck' && a.art === s && a.ref === i)) { continue; } kand(s, i, n ? g.nx : g.px, n ? g.ny : g.py, 2.4, 0.25, -0.15); kand(s, i, o.x, o.y, 1.6, 0.2, -2.36); } }      // the empty socket fetches its plug, too
         const o = ort(i);
-        if (G.typ === 'telefon') { kand('hoerer', i, o.x, o.y, g.klingelt > 0 ? 3 : -0.6, g.klingelt > 0 ? 0.5 : 0); }
+        if (G.typ === 'telefon') { kand('hoerer', i, o.x, o.y, g.klingelt > 0 ? 3 : -0.6, g.klingelt > 0 ? 0.5 : 0, -1.6); }
         else if (g.stau > 0) { kand('stau', i, o.x - 0.2, o.y + 0.1, 2.6, 0.5); }
-        else if (G.schalter) { kand('schalter', i, o.x, o.y, g.haengt ? 2.8 : -0.9, g.haengt ? 0.6 : 0); }
+        else if (G.schalter) { kand('schalter', i, o.x, o.y, g.haengt ? 2.8 : -0.9, g.haengt ? 0.6 : 0, -1.6); }
     });
     S.dinge.forEach(d => {
-        if (d.wo === 'arm' && d.typ !== 'paket') { return; }
-        if (d.typ === 'modul') { kand('ding', d.id, d.x, d.y, d.brennt ? 3 : d.hitze > 0.45 ? 2.6 : d.platz >= 0 ? -0.8 : 1.4, 0.2); }
-        else if (d.typ === 'papier') { kand('ding', d.id, d.x, d.y, -0.9, 0); }
-        else if (d.typ === 'fund') { kand('ding', d.id, d.x, d.y, S.gefunden.indexOf(d.fid) < 0 ? 0.4 : 0, 0); }
-        else { kand('ding', d.id, d.x, d.y, d.typ === 'drucker' || d.typ === 'paket' ? 2.2 : d.an ? 2.2 : 1.2, d.typ === 'paket' ? 0.6 + d.groesse * 0.2 : d.typ === 'drucker' ? 0.5 : 0.1); }
+        if (d.wo === 'arm' && d.typ !== 'paket') { return; } const dz = SICHT.tiefe ? SICHT.tiefe(d.id) : undefined;
+        if (d.typ === 'modul') { kand('ding', d.id, d.x, d.y, d.brennt ? 3 : d.hitze > 0.45 ? 2.6 : d.platz >= 0 ? -0.8 : 1.4, 0.2, dz); }
+        else if (d.typ === 'papier') { kand('ding', d.id, d.x, d.y, -0.9, 0, dz); }
+        else if (d.typ === 'fund') { kand('ding', d.id, d.x, d.y, S.gefunden.indexOf(d.fid) < 0 ? 0.4 : 0, 0, dz); }
+        else { kand('ding', d.id, d.x, d.y, d.typ === 'drucker' || d.typ === 'paket' ? 2.2 : d.an || nuetzlich(S, d.id) ? 2.4 : 1.0, d.typ === 'paket' ? 0.6 + d.groesse * 0.2 : d.typ === 'drucker' ? 0.5 : 0.25, dz); }
     });
-    S.wesen.forEach((w, i) => { if (w.z === 'getragen' || w.imAufzug) { return; } if (w.typ === 'chef' && w.z === 'bett') { kand('streicheln', 0, w.x - 0.6, w.y + 0.45, 0.8, 0.5); return; } kand('wesen', i, w.x, w.y + (w.typ === 'kater' || w.typ === 'marder' || w.typ === 'robo' ? 0.35 : 1.1), w.typ === 'marder' ? 2.6 : w.typ === 'chef' ? 2.6 : w.typ === 'kater' ? 1 : 0.2, 0.45); });
+    S.wesen.forEach((w, i) => { if (w.z === 'getragen' || w.imAufzug) { return; } if (w.typ === 'chef' && w.z === 'bett') { kand('streicheln', 0, w.x - 0.6, w.y + 0.45, 0.8, 0.5); return; } kand('wesen', i, w.x, w.y + (w.typ === 'kater' || w.typ === 'marder' || w.typ === 'robo' ? 0.35 : 1.1), w.typ === 'marder' ? 2.6 : w.typ === 'chef' ? 2.6 : w.typ === 'kater' ? 1 : 0.2, 0.45, -0.3); });
     S.lecks.forEach(l => { if (!S.arme.some(a => a.z === 'greift' && a.art === 'leck' && a.ref === l.id)) { kand('leck', l.id, l.x, l.y, 2.5, 0.35); } });
     H.SICHERUNGEN.forEach((f, e) => kand('sicherung', e, H.rx(12) + f.dx, H.ry(12) + H.SICHERUNG_Y, S.fuse[e] ? -0.8 : 2.8, S.fuse[e] ? 0 : 0.35));
     kand('kurbel', 0, H.rx(12) + H.KURBEL.dx, H.ry(12) + H.KURBEL.dy, S.haupt ? -0.4 : 2.8, S.haupt ? 0 : 0.5);
     kand('nichtaus', 0, H.rx(12) + H.SCHALTER.dx, H.ry(12) + H.SCHALTER.dy, 0.6, 0.1);
-    kand('spender', 0, H.rx(13) + H.SPENDER.dx, H.ry(13) + H.SPENDER.dy, 1.4, 0.4);
-    S.siegel.forEach((s, i) => { if (!s) { kand('siegel', i, H.rx(H.SIEGEL[i].r) + H.SIEGEL[i].dx, H.ry(H.SIEGEL[i].r) + H.SIEGEL[i].dy, 1.2, 0.2); } });
+    kand('spender', 0, H.rx(13) + H.SPENDER.dx, H.ry(13) + H.SPENDER.dy, 1.4, 0.4, -1.7);
+    S.siegel.forEach((s, i) => { if (!s) { kand('siegel', i, H.rx(H.SIEGEL[i].r) + H.SIEGEL[i].dx, H.ry(H.SIEGEL[i].r) + H.SIEGEL[i].dy, 1.2, 0.2, -2.34); } });
     if (S.pult.some((v, i) => v !== i)) { H.PULT.dx.forEach((dx, i) => kand('pult', i, H.rx(10) + dx, H.ry(10) + H.PULT.oben, 1.6, 0.05)); }
     if (S.aufzug.gast >= 0 && S.aufzug.klemmt > 0) { kand('aufzug', 0, 0, S.aufzug.y + 1.5, 2.8, 0.7); }
     if (S.wetter === 'sturm' || S.blitz > 0) { kand('antenne', 0, H.ANTENNE.x, H.ANTENNE.y, S.blitz > 0 ? 3 : 0.5, 0.7); }
@@ -638,18 +657,29 @@ export function suche(S, x, y, radius) {
     return best;
 }
 /* A finger goes down. radius = how generous (small screens need more). Returns the number of the arm or -1. */
-export function druecke(S, x, y, radius) {
+export function druecke(S, x, y, radius, schild) {
     if (S.ende) { return -1; }
+    // an arm is already holding something that belongs exactly here: it comes
+    const h = S.arme.find(a => { const d = a.z === 'greift' && !a.gezogen && a.fest && a.art === 'ding' && S.dinge.find(q => q.id === a.ref); return d && passt(S, d, x, y); });
+    if (h) { h.gezogen = true; h.fest = false; h.wieder = 0; h.versatz = null; h.dreh = 0; h.weg = 0; h.bringt = 1; h.fx = h.lx = x; h.fy = h.ly = y; return h.i; }
     // an arm that holds on somewhere can be taken back: tap = let go, drag = pull it along
     let alt = null, ad = radius + 0.25; S.arme.forEach(a => { if (a.z === 'greift' && !a.gezogen) { const d = abst(a.x, a.y, x, y); if (d < ad) { ad = d; alt = a; } } });
-    const z = suche(S, x, y, radius);
-    if (alt && !(z && z.art === 'ding' && alt.art === 'ding' && (S.dinge.find(d => d.id === z.ref) || {}).typ === 'paket') && (!z || abst(z.x, z.y, x, y) > ad - 0.35 || alt.art === z.art)) { alt.gezogen = true; alt.wieder = S.t; alt.fx = alt.x; alt.fy = alt.y; alt.lx = x; alt.ly = y; alt.versatz = [alt.x - x, alt.y - y]; alt.dreh = 0; return alt.i; }
+    let z = suche(S, x, y, radius); const vs = schild && (!z || z.art === 'wesen' || z.art === 'fund' || z.art === 'streicheln' || z.art === 'pfuetze') ? vomSchild(S, schild) : null; if (vs) { z = vs; }
+    if (!vs && alt && !(z && z.art === 'ding' && alt.art === 'ding' && (S.dinge.find(d => d.id === z.ref) || {}).typ === 'paket') && (!z || abst(z.x, z.y, x, y) > ad - 0.35 || (alt.art === z.art && ad < 0.55))) { alt.gezogen = true; alt.wieder = S.t; alt.fx = alt.x; alt.fy = alt.y; alt.lx = x; alt.ly = y; alt.versatz = [alt.x - x, alt.y - y]; alt.dreh = 0; return alt.i; }
     const t = z || { art: 'leer', ref: null, x, y };
     let b = null, bw = 1e9;
     S.arme.forEach(a => { if (a.z !== 'heim' && a.z !== 'zurueck') { return; } if (a.feuchte < 0.22) { return; } const w = Math.abs(H.ARM_X[a.i] - t.x) + (1 - a.feuchte) * 7 + (a.z === 'zurueck' ? Math.max(0, abst(a.x, a.y, t.x, t.y) - 6) * 0.2 : 1.5); if (w < bw) { bw = w; b = a; } });
     if (!b) { sag(S, 'keinarm', { x, y }); return -1; }
-    b.z = 'hin'; b.art = t.art; b.ref = t.ref; b.fx = x; b.fy = y; b.lx = x; b.ly = y; b.gezogen = true; b.fest = false; b.seit = S.t; b.weg = 0; b.tipp = false; b.wieder = 0; b.versatz = null; b.dreh = 0; b.halt = 0; b.zx = t.x; b.zy = t.y;
+    b.z = 'hin'; b.art = t.art; b.ref = t.ref; b.fx = x; b.fy = y; b.lx = x; b.ly = y; b.gezogen = true; b.fest = false; b.seit = S.t; b.weg = 0; b.tipp = false; b.wieder = 0; b.versatz = null; b.dreh = 0; b.halt = 0; b.zx = t.x; b.zy = t.y; b.bringt = vs && vs.bringt ? 1 : 0; b.grob = radius;
     sag(S, 'streckt', { i: b.i, art: t.art }); return b.i;
+}
+/* Finger on a warning sign: the arm fetches what is missing and brings it to the finger. */
+function vomSchild(S, p) {
+    const aus = (art, ref, o) => ({ art, ref, x: o.x, y: o.y, bringt: 1 }), g = S.geraete[p.ref];
+    if (p.typ === 'stecker' && !g.p) { return aus('steckerP', p.ref, { x: g.px, y: g.py }); } if (p.typ === 'netz' && !g.n) { return aus('steckerN', p.ref, { x: g.nx, y: g.ny }); }
+    const was = p.typ === 'siegel' ? 'stempel' : p.typ === 'wunsch' ? ((S.wesen.find(w => w.typ === p.ref) || {}).wunsch || '').replace('kaffee', 'tasse') : ''; if (!was) { return null; }
+    const d = S.dinge.filter(q => q.typ === was && q.wo === 'lose' && (was !== 'tasse' || q.voll)).sort((a, b) => abst(a.x, a.y, p.x, p.y) - abst(b.x, b.y, p.x, p.y))[0], i = [].concat(H.SPENDER).findIndex(q => q.typ === was);
+    if (d) { return aus('ding', d.id, d); } if (i >= 0) { const q = H.SPENDER[i]; return aus('spender', i, { x: H.rx(q.r) + q.dx, y: H.ry(q.r) + q.dy }); } return null;
 }
 export function bewege(S, i, x, y) { const a = S.arme[i]; if (!a || !a.gezogen) { return; } const d = abst(a.lx, a.ly, x, y); a.weg += d; a.lx = x; a.ly = y; if (a.versatz) { if (a.weg > 0.3) { a.fx = x; a.fy = y; } } else { a.fx = x; a.fy = y; } }
 /* The finger is lifted with a speed (units per second). */
@@ -663,6 +693,8 @@ export function lasse(S, i, vx, vy) {
 }
 const BLEIBT = { leck: 1, stelze: 1, antenne: 1, kurbel: 1, siegel: 1, aufzug: 1, feuer: 1, pfuetze: 1, streicheln: 1, modulhalt: 1 };
 function abgabe(S, a, kurz, vx, vy) {                        // finger up while the arm has something
+    if ((a.art === 'steckerP' || a.art === 'steckerN') && (kurz || a.bringt)) { const o = dose(a.ref, a.art === 'steckerN' ? 'N' : 'P'); a.fest = true; a.fx = o.x; a.fy = o.y; return; }      // a tap on the plug is enough
+    if (a.bringt && a.art === 'ding') { a.bringt = 0; a.fest = false; a.nachzug = 0.9; a.vlos = [0, 0]; return; }                       // on its way: it still finishes
     if (BLEIBT[a.art]) { if (a.art === 'aufzug' || !a.fort) { a.fest = true; return; } loslassen(S, a, 0, 0); return; }
     if (kurz && (a.art === 'ding' || a.art === 'wesen')) { const d = a.art === 'ding' ? S.dinge.find(q => q.id === a.ref) : null; if (d && d.typ === 'modul' && d.platz >= 0) { a.art = 'modulhalt'; a.fest = true; d.wo = 'lose'; d.arm = -1; return; } a.fest = true; a.fy = a.y + (a.art === 'ding' && d.typ === 'paket' ? 0 : 0.5); a.fx = a.x; S.zahl.gehalten++; return; }
     if (a.art === 'schalter' || a.art === 'hoerer') { a.fest = true; if (a.art === 'schalter' && kurz) { a.auto = 1; } else if (a.art === 'schalter') { loslassen(S, a, 0, 0); } return; }
@@ -675,10 +707,10 @@ function loslassen(S, a, vx, vy) {
     if (a.art === 'ding') {
         const d = S.dinge.find(q => q.id === a.ref);
         if (d && d.typ === 'paket') { d.halter = d.halter.filter(q => q !== a.i); if (d.halter.length < traeger(d)) { d.wo = 'lose'; d.arm = -1; d.vx = klemm(vx, -9, 9); d.vy = klemm(vy, -9, 9); if (v > 5) { d.halter.forEach(q => fertig(S, S.arme[q])); d.halter = []; } } fertig(S, a); return; }
-        if (d) { d.wo = 'lose'; d.arm = -1; fertig(S, a); if (!benutze(S, d, a.x, a.y, true)) { const s = 1 / (0.75 + DINGE[d.typ].m * 0.3); d.vx = vx * s; d.vy = vy * s; if (v > 8) { S.zahl.geworfen++; sag(S, 'wurf', { x: d.x, y: d.y, v, typ: d.typ }); } else if (d.typ === 'loescher') { const k = H.HAKEN.findIndex(h => abst(H.rx(h.r) + h.dx, H.ry(h.r) + h.dy, d.x, d.y) < 0.8); if (k >= 0) { d.haken = k; d.x = H.rx(H.HAKEN[k].r) + H.HAKEN[k].dx; d.y = H.ry(H.HAKEN[k].r) + H.HAKEN[k].dy; } } sag(S, 'los', { id: d.id }); } return; }
+        if (d) { d.wo = 'lose'; d.arm = -1; fertig(S, a); if (!(d.typ === 'modul' || d.typ === 'drucker' ? [[a.x, a.y]] : [[a.x, a.y], [a.lx, a.ly], [a.x + vx * 0.1, a.y + vy * 0.1]]).some(q => benutze(S, d, q[0], q[1], true))) { const s = 1 / (0.75 + DINGE[d.typ].m * 0.3); d.vx = vx * s; d.vy = vy * s; if (v > 8) { S.zahl.geworfen++; sag(S, 'wurf', { x: d.x, y: d.y, v, typ: d.typ }); } else if (d.typ === 'loescher') { const k = H.HAKEN.findIndex(h => abst(H.rx(h.r) + h.dx, H.ry(h.r) + h.dy, d.x, d.y) < 0.8); if (k >= 0) { d.haken = k; d.x = H.rx(H.HAKEN[k].r) + H.HAKEN[k].dx; d.y = H.ry(H.HAKEN[k].r) + H.HAKEN[k].dy; } } sag(S, 'los', { id: d.id }); } return; }
     }
     if (a.art === 'wesen') { const w = S.wesen[a.ref]; if (w && w.z === 'getragen') { w.z = 'faellt'; w.vx = vx * 0.75; w.vy = vy * 0.75; if (v > 8) { S.zahl.geworfen++; sag(S, 'wurf', { x: w.x, y: w.y, v, typ: w.typ }); } } }
-    if (a.art === 'steckerP' || a.art === 'steckerN') { const g = S.geraete[a.ref], r = H.GERAETE[a.ref].r, x = klemm(a.x, H.rx(r) - 2.8, H.rx(r) + 2.8), y = H.ry(r) + 0.18; if (a.art === 'steckerP') { g.px = x; g.py = y; } else { g.nx = x; g.ny = y; } }
+    if (a.art === 'steckerP' || a.art === 'steckerN') { const o = dose(a.ref, a.art === 'steckerN' ? 'N' : 'P'); if ([[a.x, a.y], [a.lx, a.ly], [a.x + vx * 0.1, a.y + vy * 0.1]].some(q => nah(q[0], q[1], o.x, o.y, -2.36) < Math.max(1.45, (a.grob || 0) * 1.1))) { steckRein(S, a, a.art === 'steckerN' ? 'N' : 'P'); return; } const g = S.geraete[a.ref], r = H.GERAETE[a.ref].r, x = klemm(a.x, H.rx(r) - 2.8, H.rx(r) + 2.8), y = H.ry(r) + 0.18; if (a.art === 'steckerP') { g.px = x; g.py = y; } else { g.nx = x; g.ny = y; } }
     if (a.art === 'schalter') { schalterLos(S, a); }
     fertig(S, a);
 }
@@ -762,10 +794,11 @@ function arme(S, dt) {
     }
 }
 function folge(a, dt, v, traege) { const d = abst(a.x, a.y, a.fx, a.fy), s = Math.min(d, (v + d * 9) * dt * traege); if (d > 0.0001) { a.x += (a.fx - a.x) / d * s; a.y += (a.fy - a.y) / d * s; } }
+function nuetzlich(S, id) { const d = S.dinge.find(q => q.id === id); return !!d && d.wo === 'lose' && (!!d.an || d.wild > 0 || (d.typ !== 'modul' && ziele(S, d.typ).length > 0)); }
 function haltArm(S, a, dt) {
     if (a.nachzug > 0) { a.nachzug -= dt; }
     switch (a.art) {
-        case 'leer': folge(a, dt, 26, 1); if (!a.gezogen) { a.halt += dt; if (a.halt >= 0) { fertig(S, a); } } else { const z = suche(S, a.x, a.y, 0.35); if (z && z.art === 'fund') { a.ref = z.ref; fund(S, H.FUNDE[z.ref].id, a.x, a.y); } if (z && (z.art === 'feuer' || z.art === 'pfuetze' || z.art === 'leck')) { a.art = z.art; a.ref = z.ref; a.zx = z.x; a.zy = z.y; a.fort = false; if (z.art === 'leck') { sag(S, 'haelt', { art: 'leck', x: z.x, y: z.y }); } } } break;
+        case 'leer': folge(a, dt, 26, 1); if (!a.gezogen) { a.halt += dt; if (a.halt >= 0) { fertig(S, a); } } else { const z = suche(S, a.x, a.y, 0.35); if (z && (z.art === 'steckerP' || z.art === 'steckerN' || (z.art === 'hoerer' && S.geraete[z.ref].klingelt > 0) || (z.art === 'stau') || (z.art === 'spender' && ziele(S, ([].concat(H.SPENDER)[z.ref] || {}).typ).length) || (z.art === 'ding' && nuetzlich(S, z.ref)))) { a.art = z.art; a.ref = z.ref; a.zx = z.x; a.zy = z.y; a.weg = Math.max(a.weg, 0.3); greifAn(S, a); break; } if (z && z.art === 'fund') { a.ref = z.ref; fund(S, H.FUNDE[z.ref].id, a.x, a.y); } if (z && (z.art === 'feuer' || z.art === 'pfuetze' || z.art === 'leck')) { a.art = z.art; a.ref = z.ref; a.zx = z.x; a.zy = z.y; a.fort = false; if (z.art === 'leck') { sag(S, 'haelt', { art: 'leck', x: z.x, y: z.y }); } } } break;
         case 'ding': {
             const d = S.dinge.find(q => q.id === a.ref); if (!d) { fertig(S, a); return; }
             if (d.typ === 'paket') {
@@ -781,10 +814,10 @@ function haltArm(S, a, dt) {
                 if (abst(a.fx, a.fy, d.x, d.y) > 0.6) { d.platz = -1; d.wo = 'arm'; d.weit = 0; sag(S, 'gezogen', { x: d.x, y: d.y }); } else { a.x = d.x + (a.fx - d.x) * 0.3; a.y = d.y + (a.fy - d.y) * 0.3; return; }
                 a.hx = d.x; a.hy = d.y;
             }
-            folge(a, dt, 26 / (1 + schwer * 0.2), 1 / (1 + schwer * 0.12)); d.x = a.x; d.y = a.y; d.vx = d.vy = 0;
+            folge(a, dt, 36 / (1 + schwer * 0.2), 1.15 / (1 + schwer * 0.12)); d.x = a.x; d.y = a.y; d.vx = d.vy = 0;
             if (d.weit === 0 && abst(a.x, a.y, a.hx, a.hy) > 1.6) { d.weit = 1; }
             if (d.typ === 'loescher' && d.voll > 0) { const r = H.raumBei(a.x, a.y); a.sprueht = 0; if (r >= 0 && r < 12 && S.raeume[r].feuer > 0) { a.sprueht = 1; d.voll = Math.max(0, d.voll - 0.13 * dt); S.raeume[r].feuer -= 0.34 * dt; const p = finde(S, 'feuer', r); if (p) { p.tat = 1; } if (S.raeume[r].feuer <= 0) { S.raeume[r].feuer = 0; S.zahl.feuer++; sag(S, 'geloescht', { r }); } } }
-            if (!a.fest && benutze(S, d, a.x, a.y, false)) { return; }
+            if (!a.fest && (benutze(S, d, a.x, a.y, false) || (a.gezogen && abst(a.x, a.y, a.lx, a.ly) < 1.2 && benutze(S, d, a.lx, a.ly, false)))) { return; }
             if (a.nachzug !== undefined && a.nachzug <= 0 && !a.gezogen && a.vlos) { const v = a.vlos; a.vlos = null; a.nachzug = undefined; loslassen(S, a, v[0], v[1]); }
             break;
         }
@@ -798,7 +831,7 @@ function haltArm(S, a, dt) {
         case 'steckerP': case 'steckerN': {
             const n = a.art === 'steckerN', g = S.geraete[a.ref], d = dose(a.ref, n ? 'N' : 'P'); if (n ? g.n : g.p) { fertig(S, a); return; }
             folge(a, dt, 26, 1); const l = abst(a.x, a.y, d.x, d.y), max = 6.5; if (l > max) { a.x = d.x + (a.x - d.x) / l * max; a.y = d.y + (a.y - d.y) / l * max; }
-            if (n) { g.nx = a.x; g.ny = a.y; } else { g.px = a.x; g.py = a.y; } if (l < 0.5) { steckRein(S, a, n ? 'N' : 'P'); return; }
+            if (n) { g.nx = a.x; g.ny = a.y; } else { g.px = a.x; g.py = a.y; } if (l < 0.5 || ((a.fest || a.weg > 0.25 || a.bringt) && Math.min(nah(a.x, a.y, d.x, d.y, -2.36), a.gezogen ? nah(a.lx, a.ly, d.x, d.y, -2.36) + 0.3 : 9) < 0.8)) { steckRein(S, a, n ? 'N' : 'P'); return; }
             if (a.nachzug !== undefined && a.nachzug <= 0 && !a.gezogen) { a.nachzug = undefined; a.vlos = null; loslassen(S, a, 0, 0); } break;
         }
         case 'schalter': { const g = S.geraete[a.ref]; g.aus += dt; a.x = a.zx; a.y = a.zy; if (a.auto && g.aus > 0.95) { loslassen(S, a, 0, 0); } else if (!a.gezogen && !a.auto) { loslassen(S, a, 0, 0); } else if (g.aus > 0.75 && !a.fertigTon) { a.fertigTon = 1; sag(S, 'bereit', { g: a.ref }); } if (g.aus < 0.7) { a.fertigTon = 0; } break; }
