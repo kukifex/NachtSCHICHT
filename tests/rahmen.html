@@ -1,0 +1,4 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100vw;height:100vh}</style></head><body><img src="/_warte" style="display:none"><script>
+/* shows a published page for ?s= seconds, then lets the picture be taken: tests/rahmen.html?u=https://kukifex.de/NachtSCHICHT/&s=40 */
+var p = new URLSearchParams(location.search), f = document.createElement('iframe'); f.src = p.get('u'); document.body.appendChild(f); setTimeout(function () { fetch('/_bericht', { method: 'POST', body: '{"fertig":true}' }); }, (+p.get('s') || 40) * 1000);
+</script></body></html>

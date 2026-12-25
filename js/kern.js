@@ -4,7 +4,7 @@
     'use strict';
     var param = new URLSearchParams(location.search);
     var NS = window.NS = {
-        VERSION: '1.0.0',
+        VERSION: '1.0.1',
         fehler: [],
         param: function (n, sonst) { return param.has(n) ? param.get(n) : (sonst === undefined ? null : sonst); },
         zahl: function (n, sonst) { return param.has(n) ? +param.get(n) : sonst; },

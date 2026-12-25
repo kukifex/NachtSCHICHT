@@ -1,7 +1,7 @@
 /* NachtSCHICHT - sw.js: offline. The app files are stored at installation; a new version replaces them.
    VERSION, STAND and the list are written by tools\Update-Dateilisten.ps1 - do not edit by hand. */
-var VERSION = '1.0.0';
-var STAND = 'ad3eb4b61c';
+var VERSION = '1.0.1';
+var STAND = 'ff4d35eb40';
 var KERN = 'nachtschicht-' + VERSION + '-' + STAND;
 var LISTE = [
     /* LISTE-ANFANG */
